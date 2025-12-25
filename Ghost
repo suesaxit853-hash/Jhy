@@ -1,0 +1,111 @@
+-- GHOST HUB | Animation Controller (VISUAL ONLY)
+
+local Players = game:GetService("Players")
+local player = Players.LocalPlayer
+
+-- Estados
+local removeAttack = false
+local removeRun = false
+local removeCombat = false
+
+-- Util
+local function isAttackAnim(track)
+    local name = string.lower(track.Name or "")
+    return name:find("attack") or name:find("slash") or name:find("swing")
+end
+
+local function isRunAnim(track)
+    local name = string.lower(track.Name or "")
+    return name:find("run") or name:find("walk")
+end
+
+local function isCombatAnim(track)
+    local name = string.lower(track.Name or "")
+    return isAttackAnim(track) or name:find("combat")
+end
+
+local function hookHumanoid(char)
+    local hum = char:WaitForChild("Humanoid", 5)
+    if not hum then return end
+
+    -- Para animações já tocando
+    for _,tr in ipairs(hum:GetPlayingAnimationTracks()) do
+        if (removeAttack and isAttackAnim(tr))
+        or (removeRun and isRunAnim(tr))
+        or (removeCombat and isCombatAnim(tr)) then
+            tr:Stop()
+        end
+    end
+
+    -- Bloqueia novas
+    hum.AnimationPlayed:Connect(function(tr)
+        if (removeAttack and isAttackAnim(tr))
+        or (removeRun and isRunAnim(tr))
+        or (removeCombat and isCombatAnim(tr)) then
+            tr:Stop()
+        end
+    end)
+end
+
+-- Personagem
+if player.Character then hookHumanoid(player.Character) end
+player.CharacterAdded:Connect(function(c)
+    task.wait(1)
+    hookHumanoid(c)
+end)
+
+-- ================= GUI =================
+local ScreenGui = Instance.new("ScreenGui", player:WaitForChild("PlayerGui"))
+ScreenGui.Name = "GhostHub_AnimGUI"
+ScreenGui.ResetOnSpawn = false
+
+local Main = Instance.new("Frame", ScreenGui)
+Main.Size = UDim2.new(0, 320, 0, 220)
+Main.Position = UDim2.new(0.5, -160, 0.5, -110)
+Main.BackgroundColor3 = Color3.fromRGB(18,18,18)
+Main.Active, Main.Draggable = true, true
+Instance.new("UICorner", Main).CornerRadius = UDim.new(0,12)
+local Stroke = Instance.new("UIStroke", Main)
+Stroke.Color = Color3.fromRGB(0,255,140); Stroke.Thickness = 2
+
+local Title = Instance.new("TextLabel", Main)
+Title.Size = UDim2.new(1,0,0,40)
+Title.BackgroundTransparency = 1
+Title.Text = "GHOST HUB • Animações"
+Title.Font = Enum.Font.GothamBold
+Title.TextSize = 18
+Title.TextColor3 = Color3.fromRGB(0,255,140)
+
+local function makeToggle(text, y, getter, setter)
+    local b = Instance.new("TextButton", Main)
+    b.Size = UDim2.new(0.9,0,0,36)
+    b.Position = UDim2.new(0.05,0,0,y)
+    b.BackgroundColor3 = Color3.fromRGB(30,30,30)
+    b.Font = Enum.Font.Gotham
+    b.TextSize = 14
+    b.TextColor3 = Color3.fromRGB(255,255,255)
+    Instance.new("UICorner", b)
+
+    local function refresh()
+        b.Text = text .. ": " .. (getter() and "ON" or "OFF")
+        b.BackgroundColor3 = getter() and Color3.fromRGB(0,180,100) or Color3.fromRGB(30,30,30)
+    end
+    refresh()
+
+    b.MouseButton1Click:Connect(function()
+        setter(not getter())
+        refresh()
+    end)
+end
+
+makeToggle("Remover Ataque", 50,
+    function() return removeAttack end,
+    function(v) removeAttack = v end)
+
+makeToggle("Remover Corrida", 92,
+    function() return removeRun end,
+    function(v) removeRun = v end)
+
+makeToggle("Remover Combate (mantém idle)", 134,
+    function() return removeCombat end,
+    function(v) removeCombat = v end)
